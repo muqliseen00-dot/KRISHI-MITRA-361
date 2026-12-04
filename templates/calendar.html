@@ -1,0 +1,369 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ tr('ಕೃಷಿ ಕಾರ್ಯ ಕ್ಯಾಲೆಂಡರ್ - ಕೃಷಿ ಮಿತ್ರ 360°', 'Farm Activity Calendar - KRISHI MITRA 360°') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold text-success mb-1">
+                <i class="fa-regular fa-calendar-check me-2"></i>{{ tr('ಕೃಷಿ ಕಾರ್ಯ ಕ್ಯಾಲೆಂಡರ್', 'Farm Activity Calendar') }}
+            </h3>
+            <p class="text-muted mb-0">{{ tr('AI ಆಧಾರಿತ ಕಾರ್ಯ ಸಲಹೆಗಳು, ರೈತರ ಅನುಮೋದನೆ, ಮುಂದೂಡಿಕೆ, ತಿದ್ದುಪಡಿ ಮತ್ತು ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ', 'Intelligent Task Planner with AI Evidence, Farmer Approval, Postpone, Edit & Completion Controls') }}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <form method="POST" action="{{ url_for('generate_calendar_tasks') }}">
+                <button type="submit" class="btn btn-outline-success fw-semibold">
+                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i>{{ tr('ಕಾರ್ಯಗಳನ್ನು ಸ್ವಯಂ-ಸೂಚಿಸಿ (ಕ್ಷೇತ್ರ + ಹವಾಮಾನ)', 'Auto-Suggest Tasks (Context + Weather)') }}
+                </button>
+            </form>
+            <button class="btn btn-km-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+                <i class="fa-solid fa-plus me-2"></i>{{ tr('ಹೊಸ ಕಾರ್ಯ ಸೇರಿಸಿ', 'Add Task') }}
+            </button>
+        </div>
+    </div>
+
+    <!-- AI SUGGESTED TASKS AWAITING FARMER APPROVAL -->
+    {% if suggested_tasks %}
+    <div class="km-card border-warning mb-4">
+        <div class="km-card-header bg-warning-subtle d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0 text-dark">
+                <i class="fa-solid fa-robot text-warning me-2"></i>{{ tr('ನಿಮ್ಮ ಅನುಮೋದನೆಗೆ ಬಾಕಿ ಇರುವ AI ಶಿಫಾರಸುಗಳು', 'Suggested Tasks Awaiting Your Approval') }}
+            </h5>
+            <span class="badge bg-warning text-dark">{{ suggested_tasks|length }} Pending Approval</span>
+        </div>
+        <div class="km-card-body p-0">
+            <div class="list-group list-group-flush">
+                {% for t in suggested_tasks %}
+                <div class="list-group-item p-3">
+                    <div class="d-flex flex-column flex-md-row justify-content-between gap-3">
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="badge bg-warning text-dark">Status: {{ t.status }}</span>
+                                {% if t.approval_required %}
+                                <span class="badge bg-info-subtle text-info border border-info-subtle">Approval Required</span>
+                                {% endif %}
+                                <span class="badge {% if t.priority == 'High' %}bg-danger{% elif t.priority == 'Medium' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ t.priority }}</span>
+                                <h6 class="fw-bold mb-0 text-dark">{{ t.title }}</h6>
+                            </div>
+                            <div class="small text-muted mb-1">
+                                Crop: <strong>{{ t.crop or 'General' }}</strong> •
+                                Type: <span class="badge bg-light text-dark border">{{ t.task_type }}</span> •
+                                Suggested Date: <strong>{{ t.due_date.strftime('%d %b %Y') }}</strong>
+                            </div>
+                            {% if t.reason %}
+                            <div class="small text-dark mt-1"><strong>Reason:</strong> {{ t.reason }}</div>
+                            {% endif %}
+                            {% if t.evidence_source %}
+                            <div class="small text-success"><strong>Evidence Source:</strong> {{ t.evidence_source }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex flex-wrap align-items-start gap-2">
+                            <form method="POST" action="{{ url_for('approve_task', task_id=t.id) }}">
+                                <button type="submit" class="btn btn-sm btn-success fw-semibold">
+                                    <i class="fa-solid fa-check me-1"></i>Approve
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ t.id }}">
+                                <i class="fa-solid fa-pen me-1"></i>Edit
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-warning text-dark" data-bs-toggle="modal" data-bs-target="#postponeModal{{ t.id }}">
+                                <i class="fa-solid fa-clock-rotate-left me-1"></i>Postpone
+                            </button>
+                            <form method="POST" action="{{ url_for('delete_task', task_id=t.id) }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-regular fa-trash-can"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ACTIVE & COMPLETED TASKS -->
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="km-card mb-4">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-solid fa-clock text-success me-2"></i>{{ tr('ಅನುಮೋದಿತ ಮತ್ತು ಸಕ್ರಿಯ ಕಾರ್ಯಗಳು', 'Approved & Active Farm Tasks') }}
+                    </h5>
+                    <span class="badge bg-success-subtle text-success border">{{ active_tasks|length }} Active</span>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for t in active_tasks %}
+                        <div class="list-group-item p-3 d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3">
+                            <div class="d-flex align-items-start gap-3">
+                                <form method="POST" action="{{ url_for('toggle_task', task_id=t.id) }}" class="mt-1">
+                                    <input type="checkbox" class="form-check-input" onchange="this.form.submit()" title="Mark Complete">
+                                </form>
+                                <div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <h6 class="fw-bold text-dark mb-0">{{ t.title }}</h6>
+                                        <span class="badge {% if t.status == 'Postponed' %}bg-info-subtle text-info border border-info-subtle{% else %}bg-success-subtle text-success border border-success-subtle{% endif %}">
+                                            {{ t.status or 'Approved' }}
+                                        </span>
+                                    </div>
+                                    <div class="small text-muted mb-1">
+                                        ಬೆಳೆ: <strong class="text-dark">{{ t.crop or 'General' }}</strong> •
+                                        ವರ್ಗ: <span class="badge bg-light text-dark border">{{ t.task_type }}</span> •
+                                        ದಿನಾಂಕ: <strong class="{% if t.due_date < today %}text-danger{% else %}text-success{% endif %}">{{ t.due_date.strftime('%d %b %Y') }}</strong>
+                                        {% if t.due_date < today %}
+                                        <span class="badge bg-danger ms-1">Overdue</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if t.reason %}
+                                    <div class="small text-muted"><strong>Reason:</strong> {{ t.reason }}</div>
+                                    {% endif %}
+                                    {% if t.evidence_source %}
+                                    <div class="small text-success"><strong>Source:</strong> {{ t.evidence_source }}</div>
+                                    {% endif %}
+                                    {% if t.postponed_reason %}
+                                    <div class="small text-info"><strong>Postponed Note:</strong> {{ t.postponed_reason }}</div>
+                                    {% endif %}
+                                    {% if t.notes %}
+                                    <p class="small text-muted mb-0 bg-light p-2 rounded-2 mt-1">{{ t.notes }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                <span class="badge {% if t.priority == 'High' %}bg-danger-subtle text-danger border border-danger-subtle{% elif t.priority == 'Medium' %}bg-warning-subtle text-dark border border-warning{% else %}bg-secondary-subtle text-secondary{% endif %} me-1">
+                                    {{ t.priority }}
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline-primary border-0 p-1" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ t.id }}" title="Edit Task">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-warning border-0 p-1 text-dark" data-bs-toggle="modal" data-bs-target="#postponeModal{{ t.id }}" title="Postpone Task">
+                                    <i class="fa-solid fa-clock-rotate-left"></i>
+                                </button>
+                                <form method="POST" action="{{ url_for('delete_task', task_id=t.id) }}" onsubmit="return confirm('Delete this task?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-1">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="p-4 text-center text-muted">
+                            <i class="fa-solid fa-check-circle fa-2x text-success mb-2"></i>
+                            <div>ಎಲ್ಲಾ ಕಾರ್ಯಗಳು ಪೂರ್ಣಗೊಂಡಿವೆ! No pending active tasks.</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- COMPLETED TASKS -->
+            <div class="km-card">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-muted">
+                        <i class="fa-solid fa-circle-check text-success me-2"></i>{{ tr('ಪೂರ್ಣಗೊಂಡ ಕಾರ್ಯಗಳು', 'Completed Tasks') }}
+                    </h5>
+                    <span class="badge bg-light text-muted border">{{ completed_tasks|length }} Done</span>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for t in completed_tasks %}
+                        <div class="list-group-item p-3 d-flex align-items-center justify-content-between bg-light opacity-75">
+                            <div class="d-flex align-items-center gap-3">
+                                <form method="POST" action="{{ url_for('toggle_task', task_id=t.id) }}">
+                                    <input type="checkbox" class="form-check-input" onchange="this.form.submit()" checked title="Mark Incomplete">
+                                </form>
+                                <div>
+                                    <div class="fw-bold text-decoration-line-through text-muted">{{ t.title }}</div>
+                                    <small class="text-muted">{{ t.crop }} • Due: {{ t.due_date.strftime('%d %b %Y') }} • {{ t.evidence_source or 'Farmer Log' }}</small>
+                                </div>
+                            </div>
+                            <form method="POST" action="{{ url_for('delete_task', task_id=t.id) }}">
+                                <button type="submit" class="btn btn-sm text-muted p-1">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <div class="p-3 text-center text-muted small">ಯಾವುದೇ ಪೂರ್ಣಗೊಂಡ ಕಾರ್ಯಗಳಿಲ್ಲ / No completed tasks yet.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SEASONAL GUIDE -->
+        <div class="col-lg-4">
+            <div class="km-card p-4 mb-4">
+                <h5 class="fw-bold text-success mb-3">
+                    <i class="fa-solid fa-lightbulb me-2"></i>ಋತುಮಾನ ಕೃಷಿ ಸೂಚಿ / Seasonal Guide
+                </h5>
+                <div class="vstack gap-2 small">
+                    <div class="p-2 border rounded-3 bg-light">
+                        <strong>ಮುಂಗಾರು (Kharif - ಜೂನ್-ಅಕ್ಟೋಬರ್):</strong> ರಾಗಿ, ಭತ್ತ, ಮೆಕ್ಕೆಜೋಳ, ತೊಗರಿ, ಹತ್ತಿ ಬಿತ್ತನೆ.
+                    </div>
+                    <div class="p-2 border rounded-3 bg-light">
+                        <strong>ಹಿಂಗಾರು (Rabi - ಅಕ್ಟೋಬರ್-ಜನವರಿ):</strong> ಕಡಲೆ, ಸೂರ್ಯಕಾಂತಿ, ಗೋಧಿ, ಈರುಳ್ಳಿ.
+                    </div>
+                    <div class="p-2 border rounded-3 bg-light">
+                        <strong>ಬೇಸಿಗೆ (Summer - ಜನವರಿ-ಮೇ):</strong> ಕಲ್ಲಂಗಡಿ, ತರಕಾರಿಗಳು, ಕಬ್ಬು ಹನಿ ನೀರಾವರಿ.
+                    </div>
+                </div>
+                <div class="mt-3 p-3 rounded-3 bg-success-subtle border border-success-subtle small">
+                    <strong>Human-in-the-Loop Control:</strong> AI-suggested tasks require your approval and can be edited or postponed anytime.
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- EDIT & POSTPONE MODALS FOR PENDING/SUGGESTED TASKS -->
+{% for t in suggested_tasks + active_tasks %}
+<div class="modal fade" id="editTaskModal{{ t.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold text-primary">Edit Farm Task</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('edit_task', task_id=t.id) }}">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Task Title *</label>
+                        <input type="text" name="title" class="form-control" value="{{ t.title }}" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Crop</label>
+                            <input type="text" name="crop" class="form-control" value="{{ t.crop or '' }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Category</label>
+                            <input type="text" name="task_type" class="form-control" value="{{ t.task_type }}">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Due Date</label>
+                            <input type="date" name="due_date" class="form-control" value="{{ t.due_date.strftime('%Y-%m-%d') }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Priority</label>
+                            <select name="priority" class="form-select">
+                                <option value="High" {% if t.priority == 'High' %}selected{% endif %}>High</option>
+                                <option value="Medium" {% if t.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                                <option value="Low" {% if t.priority == 'Low' %}selected{% endif %}>Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold small">Notes</label>
+                        <textarea name="notes" class="form-control" rows="2">{{ t.notes or '' }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="postponeModal{{ t.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold text-warning text-dark">Postpone Task</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('postpone_task', task_id=t.id) }}">
+                <div class="modal-body p-4">
+                    <p class="small text-muted">Postponing: <strong>{{ t.title }}</strong></p>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">New Target Date *</label>
+                        <input type="date" name="new_due_date" class="form-control" value="{{ t.due_date.strftime('%Y-%m-%d') }}" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold small">Reason for Postponing</label>
+                        <input type="text" name="postponed_reason" class="form-control" placeholder="e.g. Rain expected, labour unavailable" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Confirm Postpone</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ADD TASK MODAL -->
+<div class="modal fade" id="addTaskModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold text-success">
+                    <i class="fa-solid fa-calendar-plus me-2"></i>ಹೊಸ ಕೃಷಿ ಕಾರ್ಯ ಸೇರಿಸಿ / Add Farming Task
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('calendar') }}">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">ಕಾರ್ಯದ ಶೀರ್ಷಿಕೆ / Task Title *</label>
+                        <input type="text" name="title" class="form-control" placeholder="e.g. Ragi Seed Treatment with Azospirillum" required>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">ಬೆಳೆ / Crop</label>
+                            <input type="text" name="crop" class="form-control" placeholder="e.g. Ragi / Tomato" value="Ragi">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">ವರ್ಗ / Category</label>
+                            <select name="task_type" class="form-select">
+                                <option value="Land Preparation">ಭೂಮಿ ಸಿದ್ಧತೆ (Land Preparation)</option>
+                                <option value="Seed Preparation">ಬೀಜೋಪಚಾರ (Seed Preparation)</option>
+                                <option value="Sowing">ಬಿತ್ತನೆ (Sowing)</option>
+                                <option value="Irrigation">ನೀರಾವರಿ (Irrigation)</option>
+                                <option value="Soil Testing">ಮಣ್ಣು ಪರೀಕ್ಷೆ (Soil Testing)</option>
+                                <option value="Nutrient Management">ಪೋಷಕಾಂಶ ನಿರ್ವಹಣೆ (Nutrient Management)</option>
+                                <option value="Crop Monitoring">ಬೆಳೆ ಮೇಲ್ವಿಚಾರಣೆ (Crop Monitoring)</option>
+                                <option value="Harvest">ಕೊಯ್ಲು (Harvest)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">ದಿನಾಂಕ / Due Date *</label>
+                            <input type="date" name="due_date" class="form-control" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">ಆದ್ಯತೆ / Priority</label>
+                            <select name="priority" class="form-select">
+                                <option value="High">ಅತ್ಯಗತ್ಯ (High)</option>
+                                <option value="Medium" selected>ಮಧ್ಯಮ (Medium)</option>
+                                <option value="Low">ಸಾಮಾನ್ಯ (Low)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">ಟಿಪ್ಪಣಿಗಳು / Notes</label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="Dosage, variety or instructions..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-km-primary px-4">Save Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

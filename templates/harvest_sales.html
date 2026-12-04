@@ -1,0 +1,255 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ tr('ಕೊಯ್ಲು ಮತ್ತು ಮಾರಾಟ ದಾಖಲೆ - ಕೃಷಿ ಮಿತ್ರ 360°', 'Harvest & Sales Records - KRISHI MITRA 360°') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold text-success mb-1">
+                <i class="fa-solid fa-wheat-awn me-2"></i>{{ tr('ಕೊಯ್ಲು ಮತ್ತು ಮಾರಾಟ ದಾಖಲೆಗಳು', 'Harvest & Sales Records') }}
+            </h3>
+            <p class="text-muted mb-0">{{ tr('ಕೊಯ್ಲು ಪ್ರಮಾಣ, ಮಾರಾಟದ ನಂತರದ ನೈಜ ಬೆಲೆ ಹಾಗೂ ರೈತರ ಪ್ರತಿಕ್ರಿಯೆ ದಾಖಲಿಸಿ', 'Step 10 of Market Workflow: Log Harvest Quantities, Update Actual Selling Prices & Quantities, and Record Feedback') }}</p>
+        </div>
+        <a href="{{ url_for('selling_assistant') }}" class="btn btn-outline-success">
+            <i class="fa-solid fa-scale-balanced me-1"></i>{{ tr('ಹೊಸ ಮಾರುಕಟ್ಟೆ ಹೋಲಿಕೆ', 'New Market Comparison') }}
+        </a>
+    </div>
+
+    <!-- PENDING SELLING DECISIONS TO UPDATE ACTUAL SALE -->
+    {% if pending_decisions %}
+    <div class="km-card border-primary mb-4">
+        <div class="km-card-header bg-primary-subtle d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold text-primary mb-0">
+                <i class="fa-solid fa-clipboard-check me-2"></i>{{ tr('ದಾಖಲಿಸಿದ ಮಾರಾಟ ನಿರ್ಧಾರಗಳು (ಮಾರಾಟದ ನಂತರ ನೈಜ ಬೆಲೆ ನವೀಕರಿಸಿ)', 'Recorded Selling Decisions (Update Actual Price & Quantity After Sale)') }}
+            </h5>
+            <span class="badge bg-primary">{{ pending_decisions|length }} {{ tr('ಬಾಕಿ ಇದೆ', 'Awaiting Actuals') }}</span>
+        </div>
+        <div class="km-card-body p-0">
+            <div class="list-group list-group-flush">
+                {% for dec in pending_decisions %}
+                <div class="list-group-item p-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <div>
+                        <div class="fw-bold text-dark">
+                            {{ dec.crop_name }} ({{ dec.quantity_quintals }} Qtl) → <strong>{{ dec.chosen_mandi }}</strong>
+                        </div>
+                        <div class="small text-muted">
+                            Quoted Modal: ₹{{ dec.quoted_modal_price }}/Qtl • Indicative Net: <strong class="text-success">₹{{ "{:,.0f}".format(dec.indicative_net_realization) }}</strong>
+                            • Source: {{ dec.price_source }} ({{ dec.price_timestamp }})
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-km-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#actualSaleModal{{ dec.id }}">
+                        <i class="fa-solid fa-pen-to-square me-1"></i>Update Actual Sale
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- LOG NEW HARVEST / DIRECT SALE -->
+        <div class="col-lg-4">
+            <div class="km-card">
+                <div class="km-card-header">
+                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-plus-circle text-success me-2"></i>Log Harvest / Actual Sale</h5>
+                </div>
+                <div class="km-card-body">
+                    <form method="POST" action="{{ url_for('harvest_sales') }}">
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Crop *</label>
+                                <input type="text" name="crop_name" class="form-control" placeholder="e.g. Tomato" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Variety</label>
+                                <input type="text" name="variety" class="form-control" placeholder="e.g. Arka Rakshak">
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Harvest Date *</label>
+                                <input type="date" name="harvest_date" class="form-control" value="{{ today }}" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Harvested Qty (Qtl) *</label>
+                                <input type="number" step="0.1" min="0.1" name="harvested_quantity_qtl" class="form-control" placeholder="25" required>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Sold Qty (Qtl)</label>
+                                <input type="number" step="0.1" name="sold_quantity_qtl" class="form-control" placeholder="25">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Actual Price (₹/Qtl)</label>
+                                <input type="number" step="1" name="actual_price_per_qtl" class="form-control" placeholder="e.g. 2050">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Actual Mandi / Buyer</label>
+                            <input type="text" name="actual_mandi" class="form-control" placeholder="e.g. Kolar APMC">
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Actual Transport (₹)</label>
+                                <input type="number" step="1" name="actual_transport_cost" class="form-control" value="0">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Actual Handling/Fee (₹)</label>
+                                <input type="number" step="1" name="actual_selling_cost" class="form-control" value="0">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Farmer Feedback / Lesson</label>
+                            <textarea name="farmer_feedback" class="form-control" rows="2" placeholder="Quality grade, buyer timing, spoilage notes..."></textarea>
+                        </div>
+
+                        <div class="form-check mb-3 small">
+                            <input class="form-check-input" type="checkbox" name="post_to_ledger" value="1" id="postLedgerCheck" checked>
+                            <label class="form-check-label" for="postLedgerCheck">Also record actual sale income & transport in Expense Tracker</label>
+                        </div>
+
+                        <button type="submit" class="btn btn-km-primary w-100 py-2">
+                            <i class="fa-solid fa-floppy-disk me-2"></i>Save Harvest & Sale Record
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- HARVEST & SALES HISTORY TABLE -->
+        <div class="col-lg-8">
+            <div class="km-card">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-table-list text-success me-2"></i>Recorded Harvests & Actual Sales</h5>
+                    <span class="badge bg-light text-dark border">{{ records|length }} Records</span>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Date & Crop</th>
+                                    <th>Harvested / Sold</th>
+                                    <th>Mandi & Actual Price</th>
+                                    <th>Actual Net Realization</th>
+                                    <th>Feedback</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in records %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold text-dark">{{ r.crop_name }}</div>
+                                        <div class="text-muted">{{ r.harvest_date.strftime('%d %b %Y') }}</div>
+                                    </td>
+                                    <td>
+                                        <div>Harvested: <strong>{{ r.harvested_quantity_qtl }} Qtl</strong></div>
+                                        {% if r.sold_quantity_qtl %}<div class="text-muted">Sold: {{ r.sold_quantity_qtl }} Qtl</div>{% endif %}
+                                    </td>
+                                    <td>
+                                        {% if r.actual_price_per_qtl %}
+                                        <div class="fw-semibold">{{ r.actual_mandi or 'Mandi' }}</div>
+                                        <div class="text-success">₹{{ r.actual_price_per_qtl }}/Qtl</div>
+                                        {% else %}
+                                        <span class="badge bg-secondary">Not Sold Yet</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if r.actual_net_realization is not none %}
+                                        <div class="fw-bold text-success fs-6">₹{{ "{:,.0f}".format(r.actual_net_realization) }}</div>
+                                        <div class="text-muted">Gross: ₹{{ "{:,.0f}".format(r.actual_gross_revenue) }}</div>
+                                        {% else %}—{% endif %}
+                                    </td>
+                                    <td class="text-muted">{{ r.farmer_feedback or '—' }}</td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        No harvest or sales records logged yet.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ACTUAL SALE MODALS FOR PENDING DECISIONS -->
+{% for dec in pending_decisions %}
+<div class="modal fade" id="actualSaleModal{{ dec.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold text-success">Update Actual Sale — {{ dec.crop_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('harvest_sales') }}">
+                <input type="hidden" name="selling_decision_id" value="{{ dec.id }}">
+                <input type="hidden" name="crop_name" value="{{ dec.crop_name }}">
+                <div class="modal-body p-4">
+                    <p class="small text-muted">Planned Choice: <strong>{{ dec.chosen_mandi }}</strong> (Quoted ₹{{ dec.quoted_modal_price }}/Qtl for {{ dec.quantity_quintals }} Qtl)</p>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Actual Sold Qty (Qtl) *</label>
+                            <input type="number" step="0.1" name="sold_quantity_qtl" class="form-control" value="{{ dec.quantity_quintals }}" required>
+                            <input type="hidden" name="harvested_quantity_qtl" value="{{ dec.quantity_quintals }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Actual Price (₹/Qtl) *</label>
+                            <input type="number" step="1" name="actual_price_per_qtl" class="form-control" value="{{ dec.quoted_modal_price }}" required>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Mandi</label>
+                            <input type="text" name="actual_mandi" class="form-control" value="{{ dec.chosen_mandi }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Sale Date</label>
+                            <input type="date" name="harvest_date" class="form-control" value="{{ today }}" required>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Actual Transport (₹)</label>
+                            <input type="number" step="1" name="actual_transport_cost" class="form-control" value="{{ dec.estimated_transport_cost }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Actual Handling/Fee (₹)</label>
+                            <input type="number" step="1" name="actual_selling_cost" class="form-control" value="{{ dec.estimated_handling_cost }}">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Farmer Feedback</label>
+                        <textarea name="farmer_feedback" class="form-control" rows="2" placeholder="How was the mandi experience & realized rate?"></textarea>
+                    </div>
+                    <div class="form-check small">
+                        <input class="form-check-input" type="checkbox" name="post_to_ledger" value="1" checked>
+                        <label class="form-check-label">Record actual income & transport in Expense Tracker</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-km-primary">Save Actual Sale</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

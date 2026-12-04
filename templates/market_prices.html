@@ -1,0 +1,375 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ tr('ಮಂಡಿ ಮಾರುಕಟ್ಟೆ ಹೋಲಿಕೆ - ಕೃಷಿ ಮಿತ್ರ 360°', 'Mandi Market Comparison - KRISHI MITRA 360°') }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+    #mandiMapCanvas {
+        height: 360px;
+        width: 100%;
+        border-radius: 12px;
+        border: 1px solid #dce7dc;
+        z-index: 1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- Header & Source Transparency -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold text-success mb-1">
+                <i class="fa-solid fa-store me-2"></i>{{ tr('ಮಂಡಿ ಮಾರುಕಟ್ಟೆ ಹೋಲಿಕೆ', 'Mandi Market Comparison') }}
+            </h3>
+            <p class="text-muted mb-0">{{ tr('AGMARKNET / KSAMB ಮಂಡಿ ದರಗಳು, ಕನಿಷ್ಠ/ಗರಿಷ್ಠ/ಮಾದರಿ ದರ, ಸ್ಥಳ ನಕ್ಷೆ ಮತ್ತು 7 ದಿನಗಳ ಪ್ರವೃತ್ತಿ', 'AGMARKNET / KSAMB Mandi Prices, Min/Max/Modal Quotes, Location Map & 7-Day Trends') }}</p>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold">
+                <i class="fa-solid fa-shield-check me-1"></i> {{ market_data.source_badge }}
+            </span>
+            <a href="{{ url_for('selling_assistant') }}" class="btn btn-km-primary btn-sm">
+                <i class="fa-solid fa-scale-balanced me-1"></i>{{ tr('ಮಾರಾಟ ನಿರ್ಧಾರ ಸಹಾಯಕ ತೆರೆಯಿರಿ', 'Open Selling Decision Assistant') }}
+            </a>
+        </div>
+    </div>
+
+    <!-- MANDI COMPARISON WIDGET -->
+    {% if comparison %}
+    <div class="card border-0 rounded-4 shadow-sm bg-white p-4 mb-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div>
+                <span class="badge bg-warning text-dark mb-1">ಮಂಡಿ ದರ ಹೋಲಿಕೆ / Quoted Price Comparison (Before Transport)</span>
+                <h4 class="fw-bold text-dark mb-1">
+                    {{ comparison.crop }}: Highest quoted modal price at <strong>{{ comparison.best_mandi }}</strong>
+                </h4>
+                <div class="text-muted small">
+                    Modal quote: <strong class="text-success fs-5">₹{{ comparison.highest_price }} / Quintal</strong>
+                    • Source: {{ comparison.source }} • Timestamp: {{ comparison.timestamp }}
+                </div>
+                <div class="small text-info mt-1">
+                    <i class="fa-solid fa-circle-info me-1"></i>Note: Highest quoted price may not yield highest net profit after transport. Use the <a href="{{ url_for('selling_assistant') }}" class="fw-bold">Selling Decision Assistant</a> to compare net realization.
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% for m in comparison.mandis %}
+                <div class="p-2 px-3 rounded-3 bg-light border text-center">
+                    <div class="small text-muted">{{ m.mandi.split(' ')[0] }}</div>
+                    <div class="fw-bold text-success">₹{{ m.modal_price }}</div>
+                    <div style="font-size: 0.7rem;" class="text-muted">₹{{ m.min_price }}–₹{{ m.max_price }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- SEARCH & FILTER CONTROLS -->
+    <div class="km-card p-3 mb-4">
+        <form method="GET" action="{{ url_for('market_connect') }}" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="fa-solid fa-magnifying-glass text-success"></i></span>
+                    <input type="text" name="search" class="form-control" placeholder="Search crop or mandi..." value="{{ search }}">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select name="commodity" class="form-select">
+                    <option value="All">ಎಲ್ಲಾ ಬೆಳೆಗಳು / All Crops</option>
+                    {% for c in market_data.available_commodities %}
+                    <option value="{{ c }}" {% if c == selected_commodity %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="district" class="form-select">
+                    <option value="All">ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳು / All Mandis</option>
+                    {% for d in market_data.available_districts %}
+                    <option value="{{ d }}" {% if d == selected_district %}selected{% endif %}>{{ d }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-km-primary w-100">
+                    <i class="fa-solid fa-filter me-1"></i>Filter
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- INTERACTIVE KARNATAKA APMC MANDI LOCATION MAP -->
+    <div class="km-card mb-4">
+        <div class="km-card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <div>
+                <h5 class="fw-bold mb-0">
+                    <i class="fa-solid fa-map-location-dot text-success me-2"></i>{{ tr('ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆ ಸ್ಥಳ ನಕ್ಷೆ', 'APMC Mandi Location Map') }}
+                </h5>
+                <small class="text-muted">Click any mandi marker or "Locate" button below to view coordinates, distance from {{ farmer_district }}, and directions</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 small">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                    <i class="fa-solid fa-house-chimney me-1"></i>Your Farm: {{ farmer_location.district }}
+                </span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                    <i class="fa-solid fa-location-dot me-1"></i>APMC Mandis ({{ market_data.total_records }})
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetMandiMapView()">
+                    <i class="fa-solid fa-expand me-1"></i>Reset Map
+                </button>
+            </div>
+        </div>
+        <div class="km-card-body">
+            <div id="mandiMapCanvas"></div>
+            <div id="mandiMapStatus" class="small text-muted mt-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="fa-solid fa-route text-success me-1"></i>Select a market from the map or table to inspect its road distance and open navigation.</span>
+                <span class="text-muted">Map Data: OpenStreetMap & Verified Karnataka APMC Coordinates</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MARKET TABLE & CHART ROW -->
+    <div class="row g-4">
+        <!-- Mandi Rates Table -->
+        <div class="col-lg-8">
+            <div class="km-card">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-solid fa-table-list text-success me-2"></i>ಕರ್ನಾಟಕ APMC ದರ ಪಟ್ಟಿ / APMC Mandi Rates
+                    </h5>
+                    <span class="badge bg-light text-muted border small">Updated: {{ market_data.last_updated }}</span>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light small">
+                                <tr>
+                                    <th>{{ tr('ಬೆಳೆ', 'Commodity') }}</th>
+                                    <th>{{ tr('ಮಾರುಕಟ್ಟೆ ಮತ್ತು ಸ್ಥಳ', 'Mandi Location') }}</th>
+                                    <th>{{ tr('ಕನಿಷ್ಠ', 'Min') }}</th>
+                                    <th>{{ tr('ಗರಿಷ್ಠ', 'Max') }}</th>
+                                    <th>{{ tr('ಮಾದರಿ ದರ', 'Modal') }}</th>
+                                    <th>{{ tr('ಪ್ರವೃತ್ತಿ', 'Trend') }}</th>
+                                    <th class="text-end">{{ tr('ನಕ್ಷೆ', 'Map') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in market_data['items'] %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold text-dark">{{ item.commodity }}</div>
+                                        <div class="small text-muted">{{ item.variety }} • Arrivals: {{ item.arrival_quintals }} Qtl</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">{{ item.mandi }}</div>
+                                        <div class="small text-muted">
+                                            {{ item.district }}
+                                            {% if item.distance_km %}• <strong class="text-primary">~{{ item.distance_km }} km</strong>{% endif %}
+                                        </div>
+                                        <div class="text-success" style="font-size: 0.7rem;">{{ item.address }}</div>
+                                    </td>
+                                    <td class="text-muted">₹{{ item.min_price }}</td>
+                                    <td class="text-muted">₹{{ item.max_price }}</td>
+                                    <td>
+                                        <span class="fs-6 fw-bold text-success">₹{{ item.modal_price }}</span>
+                                        <div class="text-muted" style="font-size: 0.7rem;">per Quintal</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge {% if item.trend == 'up' %}bg-success-subtle text-success border border-success-subtle{% elif item.trend == 'down' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-secondary-subtle text-secondary border border-secondary-subtle{% endif %}">
+                                            {% if item.trend == 'up' %}<i class="fa-solid fa-arrow-up me-1"></i>{% elif item.trend == 'down' %}<i class="fa-solid fa-arrow-down me-1"></i>{% else %}<i class="fa-solid fa-minus me-1"></i>{% endif %}
+                                            {{ item.change_pct }}
+                                        </span>
+                                        <div class="text-muted mt-1" style="font-size: 0.68rem;">{{ item.price_timestamp }}</div>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        {% if item.lat and item.lng %}
+                                        <button type="button" class="btn btn-sm btn-outline-success" onclick="focusMandiOnMap({{ loop.index0 }})" title="Focus on map">
+                                            <i class="fa-solid fa-location-crosshairs"></i>
+                                        </button>
+                                        {% endif %}
+                                        <a href="{{ item.directions_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" title="Open directions">
+                                            <i class="fa-solid fa-diamond-turn-right"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted">
+                                        ಯಾವುದೇ ದಾಖಲೆ ಕಂಡುಬಂದಿಲ್ಲ. No mandi price records found for this query.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7-Day Trend Chart -->
+        <div class="col-lg-4">
+            <div class="km-card h-100 p-4">
+                <h5 class="fw-bold text-success mb-2">
+                    <i class="fa-solid fa-chart-line me-2"></i>7 ದಿನಗಳ ದರ ಪ್ರವೃತ್ತಿ / 7-Day Trend
+                </h5>
+                <p class="small text-muted mb-3">
+                    {% if trend_item %}
+                    Historical modal prices for {{ trend_item.commodity }} in {{ trend_item.mandi }}
+                    {% else %}
+                    Historical modal prices
+                    {% endif %}
+                </p>
+
+                <div style="height: 250px;">
+                    <canvas id="marketTrendCanvas"></canvas>
+                </div>
+
+                <div class="mt-4 p-3 bg-light rounded-3 small">
+                    <strong class="text-success"><i class="fa-solid fa-triangle-exclamation me-1"></i>Transparency Notice:</strong>
+                    <p class="mb-0 text-muted mt-1">
+                        Prices are sourced from AGMARKNET / KSAMB mandi bulletins and include timestamps. Historical trends do NOT guarantee future mandi auction rates.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+let mandiMap = null;
+let mandiMarkers = [];
+let routeLine = null;
+const farmerLoc = {{ farmer_location|tojson }};
+const marketItems = {{ market_data['items']|tojson }};
+
+function initMandiLocationMap() {
+    const mapEl = document.getElementById('mandiMapCanvas');
+    if (!mapEl) return;
+
+    if (typeof L === 'undefined') {
+        mapEl.innerHTML = '<div class="p-4 text-center text-muted small">Interactive map tiles require internet access. Use the <strong>Directions</strong> buttons in the table below to open any APMC mandi location.</div>';
+        return;
+    }
+
+    mandiMap = L.map('mandiMapCanvas').setView([farmerLoc.lat || 12.97, farmerLoc.lng || 76.89], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18
+    }).addTo(mandiMap);
+
+    // Farmer Home Marker
+    const farmIcon = L.divIcon({
+        className: 'km-farm-pin',
+        html: '<div style="background:#0d6efd;color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"><i class="fa-solid fa-house"></i></div>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+    });
+    L.marker([farmerLoc.lat, farmerLoc.lng], { icon: farmIcon })
+        .addTo(mandiMap)
+        .bindPopup(`<strong>${farmerLoc.label}</strong><br><small>District: ${farmerLoc.district}</small>`);
+
+    const bounds = [[farmerLoc.lat, farmerLoc.lng]];
+    const seenMandis = new Set();
+
+    marketItems.forEach((item, idx) => {
+        if (!item.lat || !item.lng) {
+            mandiMarkers.push(null);
+            return;
+        }
+        const mandiIcon = L.divIcon({
+            className: 'km-mandi-pin',
+            html: '<div style="background:#1b5e20;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"><i class="fa-solid fa-store" style="font-size:12px;"></i></div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+        });
+
+        const distText = item.distance_km ? `Approx. ${item.distance_km} km from ${farmerLoc.district}` : `${item.district}, Karnataka`;
+        const popupHtml = `
+            <div style="min-width:200px;">
+                <div class="fw-bold text-success">${item.mandi}</div>
+                <div class="small text-muted mb-1">${item.address || item.district}</div>
+                <div class="small"><strong>${item.commodity}</strong>: ₹${item.modal_price}/Qtl</div>
+                <div class="small text-muted">Min ₹${item.min_price} – Max ₹${item.max_price}</div>
+                <div class="small text-primary mt-1">${distText}</div>
+                <div class="mt-2 d-flex gap-1">
+                    <a href="${item.directions_url}" target="_blank" rel="noopener" class="btn btn-xs btn-sm btn-primary py-0 px-2" style="font-size:0.75rem;">Directions</a>
+                    <a href="${item.map_url}" target="_blank" rel="noopener" class="btn btn-xs btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;">OSM</a>
+                </div>
+            </div>
+        `;
+        const marker = L.marker([item.lat, item.lng], { icon: mandiIcon }).addTo(mandiMap).bindPopup(popupHtml);
+        marker.on('click', () => drawFarmToMandiLine(item));
+        mandiMarkers.push(marker);
+
+        if (!seenMandis.has(item.mandi)) {
+            bounds.push([item.lat, item.lng]);
+            seenMandis.add(item.mandi);
+        }
+    });
+
+    if (bounds.length > 1) {
+        mandiMap.fitBounds(bounds, { padding: [35, 35] });
+    }
+}
+
+function drawFarmToMandiLine(item) {
+    if (!mandiMap || !item || !item.lat || !item.lng) return;
+    if (routeLine) {
+        mandiMap.removeLayer(routeLine);
+    }
+    routeLine = L.polyline([[farmerLoc.lat, farmerLoc.lng], [item.lat, item.lng]], {
+        color: '#2e7d32',
+        weight: 3,
+        dashArray: '6, 6'
+    }).addTo(mandiMap);
+
+    const statusEl = document.getElementById('mandiMapStatus');
+    if (statusEl) {
+        const distInfo = item.distance_km ? `~${item.distance_km} km road distance` : `${item.district}`;
+        statusEl.innerHTML = `<span><i class="fa-solid fa-route text-success me-1"></i>Selected: <strong>${item.mandi}</strong> (${distInfo}) • Modal: <strong>₹${item.modal_price}/Qtl</strong></span><a href="${item.directions_url}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0 px-2">Open Directions</a>`;
+    }
+}
+
+window.focusMandiOnMap = function(index) {
+    const item = marketItems[index];
+    const marker = mandiMarkers[index];
+    if (!mandiMap || !item || !marker) return;
+    mandiMap.setView([item.lat, item.lng], 11, { animate: true });
+    marker.openPopup();
+    drawFarmToMandiLine(item);
+    document.getElementById('mandiMapCanvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
+window.resetMandiMapView = function() {
+    if (!mandiMap) return;
+    if (routeLine) {
+        mandiMap.removeLayer(routeLine);
+        routeLine = null;
+    }
+    const bounds = [[farmerLoc.lat, farmerLoc.lng]];
+    marketItems.forEach(i => { if (i.lat && i.lng) bounds.push([i.lat, i.lng]); });
+    mandiMap.fitBounds(bounds, { padding: [35, 35] });
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    initMandiLocationMap();
+
+    {% if trend_item and trend_item.history %}
+    const days = {{ trend_item.history_labels|tojson }};
+    const prices = {{ trend_item.history|tojson }};
+    const label = {{ (trend_item.commodity ~ ' (' ~ trend_item.mandi ~ ')')|tojson }};
+    {% else %}
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
+    const prices = [4050, 4100, 4120, 4150, 4180, 4190, 4200];
+    const label = 'Ragi (Yeshwanthpur APMC)';
+    {% endif %}
+    renderMarketTrendChart('marketTrendCanvas', days, prices, label);
+});
+</script>
+{% endblock %}

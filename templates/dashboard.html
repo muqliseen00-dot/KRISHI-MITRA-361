@@ -1,0 +1,452 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ tr('ರೈತರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ - ಕೃಷಿ ಮಿತ್ರ 360°', 'Farmer Dashboard - KRISHI MITRA 360°') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- WELCOME BANNER -->
+    <div class="km-welcome-banner" style="background: linear-gradient(120deg, rgba(11, 51, 29, 0.92) 0%, rgba(20, 83, 45, 0.86) 55%, rgba(5, 150, 105, 0.78) 100%), url('{{ url_for('static', filename='images/hero_karnataka_farm.jpg') }}') center/cover no-repeat;">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative" style="z-index: 2;">
+            <div>
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white bg-opacity-20 text-white mb-2 small fw-semibold">
+                    <i class="fa-solid fa-sparkles text-warning"></i> {{ tr('ಸಣ್ಣ ರೈತರ ಯೋಜನೆ ಮತ್ತು ಮಾರುಕಟ್ಟೆ ಸಹಾಯಕ • ಭೂಮಿಬೈಟ್', 'Small-Farm Planning & Market Assistant • Team BhoomiByte') }}
+                </div>
+                <h2 class="fw-bold mb-1">{{ tr('ನಮಸ್ಕಾರ,', 'Welcome,') }} {{ user.full_name }}! 🙏</h2>
+                <p class="mb-2 opacity-90">
+                    {{ tr('ಕ್ಷೇತ್ರ', 'Location') }}: <strong>{{ profile.village if profile else 'Shivapura' }}, {{ profile.district if profile else 'Mandya' }}</strong> •
+                    {{ tr('ಹಿಡುವಳಿ', 'Landholding') }}: <strong>{{ profile.landholding_acres if profile else 3.5 }} {{ tr('ಎಕರೆ', 'Acres') }}</strong> •
+                    {{ tr('ಮುಖ್ಯ ಬೆಳೆಗಳು', 'Primary Crops') }}: <strong>{{ profile.primary_crops if profile else 'Ragi, Paddy' }}</strong>
+                </p>
+                {% if active_crops %}
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    {% for ac in active_crops %}
+                    <span class="badge bg-white bg-opacity-25 text-white border border-white border-opacity-25 px-2 py-1">
+                        <i class="fa-solid fa-seedling me-1 text-warning"></i>{{ ac.crop_name }} ({{ ac.area_acres }} ac • {{ ac.growth_stage }})
+                    </span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                <a href="{{ url_for('crop_planner') }}" class="btn btn-warning fw-bold shadow-sm d-flex align-items-center gap-2 px-3 py-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>{{ t('nav_crop_planner') }}</span>
+                </a>
+                <a href="{{ url_for('selling_assistant') }}" class="btn btn-light fw-bold text-success shadow-sm d-flex align-items-center gap-2 px-3 py-2">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span>{{ t('nav_selling') }}</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 3 Core Farmer Questions Strip -->
+        <div class="row g-2 mt-3 pt-3 border-top border-white border-opacity-25 position-relative" style="z-index: 2;">
+            <div class="col-md-4">
+                <a href="{{ url_for('crop_planner') }}" class="km-question-pill">
+                    <div class="small text-warning fw-bold">{{ tr('1. ನಾನು ಏನು ಮಾಡಬೇಕು?', '1. WHAT SHOULD I DO?') }}</div>
+                    <div class="small opacity-90">{{ tr('ಸ್ಮಾರ್ಟ್ ಬೆಳೆ ಯೋಜನೆ ಮತ್ತು ಒಳಹರಿವು ಬಜೆಟ್ →', 'Smart Crop Plan & Transparent Input Budget →') }}</div>
+                </a>
+            </div>
+            <div class="col-md-4">
+                <a href="{{ url_for('calendar') }}" class="km-question-pill">
+                    <div class="small text-warning fw-bold">{{ tr('2. ನಾನು ಯಾವಾಗ ಮಾಡಬೇಕು?', '2. WHEN SHOULD I DO IT?') }}</div>
+                    <div class="small opacity-90">
+                        {{ tr('ಹವಾಮಾನ ಆಧಾರಿತ ಕಾರ್ಯ ಕ್ಯಾಲೆಂಡರ್', 'Weather-Aware Task Calendar') }}
+                        {% if suggested_task_count %}({{ suggested_task_count }} {{ tr('ಅನುಮೋದನೆಗೆ ಬಾಕಿ', 'pending approval') }}){% endif %} →
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-4">
+                <a href="{{ url_for('selling_assistant') }}" class="km-question-pill">
+                    <div class="small text-warning fw-bold">{{ tr('3. ನಾನು ಎಲ್ಲಿ ಮಾರಾಟ ಮಾಡಬೇಕು?', '3. WHERE SHOULD I SELL?') }}</div>
+                    <div class="small opacity-90">{{ tr('ಮಂಡಿ ನಿವ್ವಳ ಆದಾಯ ಮತ್ತು ನಕ್ಷೆ ಹೋಲಿಸಿ →', 'Compare Mandi Net Realization & Map →') }}</div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATS OVERVIEW ROW -->
+    <div class="row g-3 mb-4">
+        <!-- Weather Summary Card -->
+        <div class="col-xl-3 col-md-6">
+            <div class="km-stat-card">
+                <div class="km-stat-icon blue">
+                    <i class="fa-solid {{ weather.icon }}"></i>
+                </div>
+                <div>
+                    <div class="km-stat-label">{{ tr('ಹವಾಮಾನ', 'Weather') }}</div>
+                    <div class="km-stat-val">{{ weather.temperature }}°C</div>
+                    <div class="small text-muted">{{ weather.condition }} • {{ tr('ಮಳೆ', 'Rain') }}: {{ weather.rain_prob }}%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pending Tasks Card -->
+        <div class="col-xl-3 col-md-6">
+            <div class="km-stat-card">
+                <div class="km-stat-icon gold">
+                    <i class="fa-regular fa-calendar-check"></i>
+                </div>
+                <div>
+                    <div class="km-stat-label">{{ tr('ಬಾಕಿ ಕಾರ್ಯಗಳು', 'Pending Tasks') }}</div>
+                    <div class="km-stat-val">{{ tasks|selectattr('is_completed', 'false')|list|length }} {{ tr('ಬಾಕಿ', 'Due') }}</div>
+                    <div class="small text-muted">{{ tasks|length }} {{ tr('ಒಟ್ಟು ಕಾರ್ಯಗಳು', 'Total Tasks') }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Farm Net Profit Card -->
+        <div class="col-xl-3 col-md-6">
+            <div class="km-stat-card">
+                <div class="km-stat-icon green">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                    <div class="km-stat-label">{{ tr('ನಿವ್ವಳ ಬ್ಯಾಲೆನ್ಸ್', 'Net Balance') }}</div>
+                    <div class="km-stat-val text-success">₹{{ "{:,.0f}".format(net_profit) }}</div>
+                    <div class="small text-muted">{{ tr('ಆದಾಯ', 'Income') }}: ₹{{ "{:,.0f}".format(total_income) }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Livestock Count Card -->
+        <div class="col-xl-3 col-md-6">
+            <div class="km-stat-card">
+                <div class="km-stat-icon orange">
+                    <i class="fa-solid fa-cow"></i>
+                </div>
+                <div>
+                    <div class="km-stat-label">{{ tr('ಜಾನುವಾರು', 'Livestock') }}</div>
+                    <div class="km-stat-val">{{ livestock_count }} {{ tr('ಪ್ರಾಣಿಗಳು', 'Animals') }}</div>
+                    <div class="small text-muted">{{ tr('ಆರೋಗ್ಯಕರ ಪಾಲನೆ', 'Healthy Care') }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- REAL-COLOR FARM & MARKET VISUAL HIGHLIGHTS -->
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold text-muted text-uppercase small mb-0">ಕ್ಷೇತ್ರ ಮತ್ತು ಮಾರುಕಟ್ಟೆ ಚಿತ್ರಣ / Farm & Market Visuals</h6>
+            <a href="{{ url_for('profile') }}" class="small text-success fw-semibold text-decoration-none">Manage Farm Plots →</a>
+        </div>
+        <div class="row g-3">
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('crop_planner', demo='seasonal') }}" class="km-visual-card">
+                    <div class="km-visual-img-wrap">
+                        <img src="{{ url_for('static', filename='images/crop_tomato.jpg') }}" alt="Tomato Cultivation">
+                        <span class="km-visual-badge">1.0 Acre • Tomato</span>
+                    </div>
+                    <div class="p-3">
+                        <div class="fw-bold text-dark small">Tomato Seasonal Plan</div>
+                        <div class="text-muted" style="font-size: 0.76rem;">Arka Rakshak schedule & blight alerts</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('crop_planner') }}" class="km-visual-card">
+                    <div class="km-visual-img-wrap">
+                        <img src="{{ url_for('static', filename='images/crop_ragi_paddy.jpg') }}" alt="Ragi and Paddy Fields">
+                        <span class="km-visual-badge">1.5 Acre • Ragi</span>
+                    </div>
+                    <div class="p-3">
+                        <div class="fw-bold text-dark small">Ragi & Millet Calendar</div>
+                        <div class="text-muted" style="font-size: 0.76rem;">GPU-28 dryland cultivation steps</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('selling_assistant', demo='tomato') }}" class="km-visual-card">
+                    <div class="km-visual-img-wrap">
+                        <img src="{{ url_for('static', filename='images/mandi_market.jpg') }}" alt="APMC Mandi Market">
+                        <span class="km-visual-badge">Live APMC Map</span>
+                    </div>
+                    <div class="p-3">
+                        <div class="fw-bold text-dark small">Selling Decision Assistant</div>
+                        <div class="text-muted" style="font-size: 0.76rem;">Compare mandi prices & transport net return</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('input_calculator') }}" class="km-visual-card">
+                    <div class="km-visual-img-wrap">
+                        <img src="{{ url_for('static', filename='images/soil_irrigation.jpg') }}" alt="Soil and Drip Irrigation">
+                        <span class="km-visual-badge">Inputs & Drip</span>
+                    </div>
+                    <div class="p-3">
+                        <div class="fw-bold text-dark small">Input & Water Calculator</div>
+                        <div class="text-muted" style="font-size: 0.76rem;">Transparent seed, NPK & organic formulas</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- QUICK ACTION MODULE TILES -->
+    <div class="mb-4">
+        <h6 class="fw-bold text-muted text-uppercase small mb-3">{{ tr('ಸಣ್ಣ ರೈತರ ಯೋಜನೆ ಮತ್ತು ಮಾರುಕಟ್ಟೆ ಸಹಾಯಕ', 'Small-Farm Planning & Market Assistant') }}</h6>
+        <div class="row g-3">
+            <div class="col-6 col-md-4 col-xl-2">
+                <a href="{{ url_for('crop_planner') }}" class="km-action-tile">
+                    <div class="km-action-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                    <div class="km-action-title">{{ t('nav_crop_planner') }}</div>
+                    <div class="km-action-sub">{{ tr('ಋತುಮಾನ ಯೋಜನೆ', 'Seasonal Plan') }}</div>
+                </a>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <a href="{{ url_for('input_calculator') }}" class="km-action-tile">
+                    <div class="km-action-icon"><i class="fa-solid fa-calculator"></i></div>
+                    <div class="km-action-title">{{ t('nav_input_calc') }}</div>
+                    <div class="km-action-sub">{{ tr('ಬೀಜ ಮತ್ತು ಗೊಬ್ಬರ', 'Seeds & NPK') }}</div>
+                </a>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <a href="{{ url_for('calendar') }}" class="km-action-tile">
+                    <div class="km-action-icon"><i class="fa-regular fa-calendar-check"></i></div>
+                    <div class="km-action-title">{{ t('nav_calendar') }}</div>
+                    <div class="km-action-sub">
+                        {% if suggested_task_count %}{{ suggested_task_count }} {{ tr('ಅನುಮೋದನೆಗೆ ಬಾಕಿ', 'To Approve') }}{% else %}{{ tr('ಕಾರ್ಯ ವೇಳಾಪಟ್ಟಿ', 'Task Schedule') }}{% endif %}
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <a href="{{ url_for('selling_assistant') }}" class="km-action-tile">
+                    <div class="km-action-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+                    <div class="km-action-title">{{ t('nav_selling') }}</div>
+                    <div class="km-action-sub">{{ tr('ನಿವ್ವಳ ಆದಾಯ ಹೋಲಿಕೆ', 'Net Return Check') }}</div>
+                </a>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <a href="{{ url_for('harvest_sales') }}" class="km-action-tile">
+                    <div class="km-action-icon"><i class="fa-solid fa-wheat-awn"></i></div>
+                    <div class="km-action-title">{{ t('nav_harvest_sales') }}</div>
+                    <div class="km-action-sub">{{ tr('ನೈಜ ಮಾರಾಟ ದಾಖಲೆ', 'Actual Sale Log') }}</div>
+                </a>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <a href="{{ url_for('planning_history') }}" class="km-action-tile">
+                    <div class="km-action-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                    <div class="km-action-title">{{ t('nav_history') }}</div>
+                    <div class="km-action-sub">{{ tr('ಕ್ಷೇತ್ರ ಸ್ಮರಣೆ', 'Farm Memory') }}</div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD CONTENT GRID -->
+    <div class="row g-4">
+        <!-- LEFT COLUMN: Weather Advisory & Crop Recommendations -->
+        <div class="col-lg-7">
+            <!-- Agricultural Weather Advisory -->
+            <div class="km-card mb-4">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-solid fa-cloud-sun text-success me-2"></i>ಕೃಷಿ ಹವಾಮಾನ ಸಲಹೆ / Weather Advisory
+                    </h5>
+                    <span class="badge bg-light text-dark border">{{ weather.source_badge }}</span>
+                </div>
+                <div class="km-card-body">
+                    <div class="d-flex align-items-center justify-content-between p-3 rounded-3 bg-light mb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <i class="fa-solid {{ weather.icon }} fa-2x text-warning"></i>
+                            <div>
+                                <h4 class="fw-bold mb-0">{{ weather.temperature }}°C</h4>
+                                <span class="text-muted small">{{ weather.district }} • {{ weather.condition }}</span>
+                            </div>
+                        </div>
+                        <div class="text-end small">
+                            <div>ಗಾಳಿಯ ವೇಗ: <strong>{{ weather.wind_speed }} km/h</strong></div>
+                            <div>ಮಳೆಯ ಸಂಭವನೀಯತೆ: <strong>{{ weather.rain_prob }}%</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="vstack gap-2">
+                        {% for adv in weather.advisory %}
+                        <div class="p-3 rounded-3 border-start border-4 border-{{ adv.type }} bg-{{ adv.type }}-subtle d-flex align-items-start gap-2">
+                            <i class="fa-solid fa-circle-exclamation text-{{ adv.type }} mt-1"></i>
+                            <div>
+                                <div class="fw-bold text-dark small">{{ adv.title }}</div>
+                                <div class="text-muted small">{{ adv.text }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommended Crops Snippet -->
+            <div class="km-card mb-4">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-solid fa-seedling text-success me-2"></i>ಶಿಫಾರಸು ಮಾಡಿದ ಬೆಳೆಗಳು / Recommended Crops
+                    </h5>
+                    <a href="{{ url_for('crop_advisor') }}" class="btn btn-sm btn-outline-success">View All</a>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for c in rec_crops %}
+                        <div class="list-group-item p-3 d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="rounded-circle bg-success-subtle text-success p-3">
+                                    <i class="fa-solid {{ c.icon|default('fa-seedling') }} fa-lg"></i>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-1">{{ c.name }}</h6>
+                                    <div class="small text-muted">{{ c.category }} • {{ c.duration }}</div>
+                                    <div class="small text-success fw-semibold"><i class="fa-solid fa-chart-line me-1"></i>{{ c.yield_per_acre }}</div>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="badge bg-success fs-6">{{ c.match_percentage }}% Match</div>
+                                <div class="small text-muted mt-1">{{ c.market_demand }}</div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="p-4 text-center text-muted">
+                            <p>ಬೆಳೆ ಶಿಫಾರಸು ಪಡೆಯಲು AI ಕ್ರಾಪ್ ಅಡ್ವೈಸರ್ ಬಳಸಿ.</p>
+                            <a href="{{ url_for('crop_advisor') }}" class="btn btn-sm btn-km-primary">Get Crop Advice</a>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Disease Scans -->
+            <div class="km-card">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-solid fa-camera text-success me-2"></i>ಇತ್ತೀಚಿನ ರೋಗ ಸ್ಕ್ಯಾನ್ / Recent Disease Scans
+                    </h5>
+                    <a href="{{ url_for('disease_scanner') }}" class="btn btn-sm btn-outline-success">New Scan</a>
+                </div>
+                <div class="km-card-body">
+                    {% for scan in recent_scans %}
+                    <div class="p-3 border rounded-3 mb-2 d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge {% if scan.severity == 'Severe' %}bg-danger{% elif scan.severity == 'Moderate' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                    {{ scan.severity }}
+                                </span>
+                                <strong class="text-dark">{{ scan.crop_name }}: {{ scan.detected_disease.split('(')[0] }}</strong>
+                            </div>
+                            <small class="text-muted d-block mt-1">
+                                Confidence: <strong>{{ scan.confidence_score }}%</strong> • {{ scan.created_at.strftime('%d %b %Y') }}
+                            </small>
+                        </div>
+                        <a href="{{ url_for('disease_scanner') }}" class="btn btn-sm btn-light border">Details</a>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-3 text-muted small">
+                        <p class="mb-2">ಯಾವುದೇ ಸ್ಕ್ಯಾನ್ ದಾಖಲಾಗಿಲ್ಲ. No scans recorded yet.</p>
+                        <a href="{{ url_for('disease_scanner') }}" class="btn btn-sm btn-outline-success">Scan a leaf photo</a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: APMC Market Rates & Calendar Reminders -->
+        <div class="col-lg-5">
+            <!-- APMC Market Rates -->
+            <div class="km-card mb-4">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-solid fa-store text-success me-2"></i>ಮಾರುಕಟ್ಟೆ ದರಗಳು / Mandi Rates
+                    </h5>
+                    <a href="{{ url_for('market_connect') }}" class="btn btn-sm btn-outline-success">All Mandis</a>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ಬೆಳೆ / Crop</th>
+                                    <th>ಮಾರುಕಟ್ಟೆ / Mandi</th>
+                                    <th class="text-end">ದರ / Modal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for m in market_items %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold text-dark">{{ m.commodity.split(' ')[0] }}</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ m.variety }}</div>
+                                    </td>
+                                    <td>{{ m.mandi.split(' ')[0] }}</td>
+                                    <td class="text-end">
+                                        <div class="fw-bold text-success">₹{{ m.modal_price }}</div>
+                                        <span class="badge {% if m.trend == 'up' %}bg-success-subtle text-success{% elif m.trend == 'down' %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-secondary{% endif %}" style="font-size: 0.68rem;">
+                                            {{ m.change_pct }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Farming Tasks / Calendar -->
+            <div class="km-card mb-4">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-regular fa-calendar-check text-success me-2"></i>ಕೃಷಿ ಕಾರ್ಯಗಳು / Pending Tasks
+                    </h5>
+                    <a href="{{ url_for('calendar') }}" class="btn btn-sm btn-outline-success">Calendar</a>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for t in tasks %}
+                        <div class="list-group-item p-3 d-flex align-items-start justify-content-between gap-2 {% if t.is_completed %}bg-light opacity-75{% endif %}">
+                            <div class="d-flex align-items-start gap-2">
+                                <form method="POST" action="{{ url_for('toggle_task', task_id=t.id) }}" class="mt-1">
+                                    <input type="checkbox" class="form-check-input" onchange="this.form.submit()" {% if t.is_completed %}checked{% endif %}>
+                                </form>
+                                <div>
+                                    <div class="fw-bold text-dark {% if t.is_completed %}text-decoration-line-through text-muted{% endif %}">
+                                        {{ t.title }}
+                                    </div>
+                                    <div class="text-muted small">
+                                        {{ t.crop }} • Due: <strong>{{ t.due_date.strftime('%d %b %Y') }}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="badge {% if t.priority == 'High' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                                {{ t.priority }}
+                            </span>
+                        </div>
+                        {% else %}
+                        <div class="p-4 text-center text-muted small">
+                            <i class="fa-solid fa-list-check fa-2x mb-2 text-success"></i>
+                            <div>ಯಾವುದೇ ಬಾಕಿ ಕಾರ್ಯಗಳಿಲ್ಲ / No pending tasks</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Community Highlights -->
+            <div class="km-card">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fa-solid fa-users text-success me-2"></i>ರೈತ ಸಮುದಾಯ / Community Q&A
+                    </h5>
+                    <a href="{{ url_for('community') }}" class="btn btn-sm btn-outline-success">Ask Question</a>
+                </div>
+                <div class="km-card-body">
+                    <div class="p-3 bg-light rounded-3">
+                        <div class="badge bg-success mb-2"><i class="fa-solid fa-user-graduate me-1"></i> Expert Verified</div>
+                        <h6 class="fw-bold text-dark mb-1">ರಾಗಿ ಪೈರಿನಲ್ಲಿ ಎಲೆ ತುದಿ ಒಣಗುತ್ತಿರುವುದಕ್ಕೆ ಪರಿಹಾರವೇನು?</h6>
+                        <p class="text-muted small mb-0">
+                            "19:19:19 ನೀರಿನಲ್ಲಿ ಕರಗುವ ಗೊಬ್ಬರ 5 ಗ್ರಾಂ ಮತ್ತು ಝಿಂಕ್ ಸಲ್ಫೇಟ್ ಸಿಂಪಡಿಸಿ..." - <em>Dr. Mahadeva Swamy (UASB)</em>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

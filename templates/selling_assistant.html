@@ -1,0 +1,319 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ tr('ಮಾರಾಟ ನಿರ್ಧಾರ ಸಹಾಯಕ - ಕೃಷಿ ಮಿತ್ರ 360°', 'Selling Decision Assistant - KRISHI MITRA 360°') }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+    #sellingMandiMap {
+        height: 280px;
+        width: 100%;
+        border-radius: 12px;
+        border: 1px solid #dce7dc;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold text-success mb-1">
+                <i class="fa-solid fa-scale-balanced me-2"></i>{{ tr('ಮಾರಾಟ ನಿರ್ಧಾರ ಸಹಾಯಕ', 'Selling Decision Assistant') }}
+            </h3>
+            <p class="text-muted mb-0">{{ tr('ಮಂಡಿ ದರಗಳು, ಸಾಗಣೆ ಮತ್ತು ನಿರ್ವಹಣಾ ವೆಚ್ಚಗಳು ಹಾಗೂ ನಿವ್ವಳ ಆದಾಯ ಹೋಲಿಸಿ ನಿಮ್ಮ ನಿರ್ಧಾರ ದಾಖಲಿಸಿ', '10-Step Market Decision Workflow: Compare Mandis, Transport & Handling Costs, Net Realization & Record Your Choice') }}</p>
+        </div>
+        <a href="{{ url_for('selling_assistant', demo='tomato') }}" class="btn btn-warning fw-semibold">
+            <i class="fa-solid fa-play me-1"></i>{{ tr('1 ಎಕರೆ ಟೊಮೇಟೊ ಮಾರಾಟ ಡೆಮೊ', 'Run 1-Acre Tomato Karnataka Demo') }}
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <!-- LEFT: INPUT FORM -->
+        <div class="col-lg-4">
+            <div class="km-card mb-3">
+                <img src="{{ url_for('static', filename='images/mandi_market.jpg') }}" alt="Karnataka APMC Market" class="km-feature-banner-img rounded-0">
+            </div>
+            <div class="km-card">
+                <div class="km-card-header">
+                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-truck-fast text-success me-2"></i>{{ tr('ಕೊಯ್ಲು ಮತ್ತು ಸಾಗಣೆ ವಿವರಗಳು', 'Harvest & Transport Details') }}</h5>
+                </div>
+                <div class="km-card-body">
+                    <form method="POST" action="{{ url_for('selling_assistant') }}">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Ask the Market Agent (Optional)</label>
+                            <textarea name="query_text" class="form-control" rows="2" placeholder="I have harvested tomatoes. Which available market gives me a better return?">{{ form_data.query_text }}</textarea>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Harvested Crop *</label>
+                                <select name="crop_name" class="form-select">
+                                    <option value="Tomato" {% if form_data.crop_name == 'Tomato' %}selected{% endif %}>Tomato (ಟೊಮೇಟೊ)</option>
+                                    <option value="Ragi" {% if form_data.crop_name == 'Ragi' %}selected{% endif %}>Ragi (ರಾಗಿ)</option>
+                                    <option value="Paddy" {% if form_data.crop_name == 'Paddy' %}selected{% endif %}>Paddy (ಭತ್ತ)</option>
+                                    <option value="Onion" {% if form_data.crop_name == 'Onion' %}selected{% endif %}>Onion (ಈರುಳ್ಳಿ)</option>
+                                    <option value="Maize" {% if form_data.crop_name == 'Maize' %}selected{% endif %}>Maize (ಮೆಕ್ಕೆಜೋಳ)</option>
+                                    <option value="Groundnut" {% if form_data.crop_name == 'Groundnut' %}selected{% endif %}>Groundnut (ಕಡಲೆಕಾಯಿ)</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Quantity (Quintals) *</label>
+                                <input type="number" step="0.5" min="0" name="quantity_qtl" class="form-control" value="{{ form_data.quantity_qtl }}" placeholder="e.g. 25">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Your Farm District *</label>
+                            <select name="district" class="form-select">
+                                {% for d in karnataka_districts %}
+                                <option value="{{ d }}" {% if form_data.district == d %}selected{% endif %}>{{ d }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Transport Rate (₹ / km)</label>
+                                <input type="number" step="1" name="transport_rate_per_km" class="form-control" value="{{ form_data.transport_rate_per_km }}" placeholder="22">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">OR Freight (₹ / Qtl)</label>
+                                <input type="number" step="1" name="transport_cost_per_qtl" class="form-control" value="{{ form_data.transport_cost_per_qtl }}" placeholder="Overrides ₹/km">
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-4">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Handling / Crates (₹/Qtl)</label>
+                                <input type="number" step="1" name="handling_cost_per_qtl" class="form-control" value="{{ form_data.handling_cost_per_qtl }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold small">Mandi Fee (%)</label>
+                                <input type="number" step="0.1" name="mandi_fee_pct" class="form-control" value="{{ form_data.mandi_fee_pct }}">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-km-primary btn-lg w-100 py-3">
+                            <i class="fa-solid fa-magnifying-glass-chart me-2"></i>{{ tr('ಮಂಡಿ ನಿವ್ವಳ ಆದಾಯ ಹೋಲಿಸಿ', 'Compare Mandi Net Realization') }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: COMPARISON RESULTS -->
+        <div class="col-lg-8">
+            {% if workflow and workflow.market_intelligence %}
+            {% set mi = workflow.market_intelligence %}
+
+            <!-- Orchestrator Trace -->
+            <div class="km-card p-3 mb-3 bg-light border small">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <strong>Workflow Agents Executed:</strong>
+                        {% for a in workflow.agents_executed %}
+                        <span class="badge bg-success ms-1">{{ a }}</span>
+                        {% endfor %}
+                    </div>
+                    <span class="text-muted">Intent: <strong>{{ workflow.intent }}</strong></span>
+                </div>
+            </div>
+
+            {% if mi.status != 'ready' %}
+            <div class="alert alert-warning rounded-4 shadow-sm">
+                <h6 class="fw-bold"><i class="fa-solid fa-circle-question me-2"></i>More Information Needed</h6>
+                <p class="mb-2 small">{{ workflow.final_summary }}</p>
+                <ul class="mb-0 small ps-3">
+                    {% for m in mi.missing_inputs %}<li>{{ m }}</li>{% endfor %}
+                </ul>
+            </div>
+            {% else %}
+
+            <!-- Understandable Summary -->
+            <div class="km-card p-4 mb-3 border-success">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <span class="badge bg-warning text-dark">Indicative Comparison (Prices & Profit Not Guaranteed)</span>
+                    <span class="small text-muted">Compared at {{ mi.compared_at }}</span>
+                </div>
+                <h5 class="fw-bold text-dark mb-2">{{ workflow.final_summary }}</h5>
+                <p class="small text-muted mb-0">{{ mi.disclaimer }}</p>
+            </div>
+
+            <!-- Market Comparison Table -->
+            <div class="km-card mb-4">
+                <div class="km-card-header d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="fa-solid fa-table me-2 text-success"></i>Available Market Comparison ({{ mi.quantity_qtl }} Qtl {{ mi.crop }})</h6>
+                    <span class="badge bg-light text-dark border">{{ mi.options|length }} Mandis</span>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>{{ tr('ಮಂಡಿ ಮತ್ತು ಸಮಯ', 'Mandi & Source Timestamp') }}</th>
+                                    <th>{{ tr('ಕನಿಷ್ಠ / ಮಾದರಿ / ಗರಿಷ್ಠ (₹/ಕ್ವಿಂ)', 'Min / Modal / Max (₹/Qtl)') }}</th>
+                                    <th>{{ tr('ಒಟ್ಟು ಆದಾಯ', 'Gross Revenue') }}</th>
+                                    <th>{{ tr('ಸಾಗಣೆ ಮತ್ತು ನಿರ್ವಹಣೆ', 'Transport & Handling') }}</th>
+                                    <th>{{ tr('ಅಂದಾಜು ನಿವ್ವಳ ಆದಾಯ', 'Indicative Net Realization') }}</th>
+                                    <th class="text-end">{{ tr('ಆಯ್ಕೆಮಾಡಿ', 'Choose Option') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for opt in mi.options %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold text-dark">{{ opt.mandi }}</div>
+                                        <div class="text-muted">{{ opt.district }} • {% if opt.distance_km %}{{ opt.distance_km }} km{% else %}Distance est.{% endif %}</div>
+                                        <div class="text-success" style="font-size: 0.72rem;">{{ opt.source }} ({{ opt.price_timestamp }})</div>
+                                        {% if opt.directions_url %}
+                                        <a href="{{ opt.directions_url }}" target="_blank" rel="noopener" class="small text-primary text-decoration-none">
+                                            <i class="fa-solid fa-location-dot me-1"></i>Map & Directions
+                                        </a>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold text-success fs-6">₹{{ opt.modal_price }}</div>
+                                        <div class="text-muted">Min ₹{{ opt.min_price }} – Max ₹{{ opt.max_price }}</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ opt.history_summary }}</div>
+                                    </td>
+                                    <td>
+                                        <strong>₹{{ "{:,.0f}".format(opt.gross_revenue_modal) }}</strong>
+                                        <div class="text-muted" style="font-size: 0.72rem;">Range: ₹{{ "{:,.0f}".format(opt.gross_revenue_min) }}–₹{{ "{:,.0f}".format(opt.gross_revenue_max) }}</div>
+                                    </td>
+                                    <td>
+                                        <div class="text-danger">-₹{{ "{:,.0f}".format(opt.total_selling_cost) }}</div>
+                                        <div class="text-muted" style="font-size: 0.7rem;">{{ opt.transport_formula }}</div>
+                                        <div class="text-muted" style="font-size: 0.7rem;">Handling+Fee: ₹{{ "{:,.0f}".format(opt.handling_cost + opt.mandi_fee) }}</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold fs-6 text-primary">₹{{ "{:,.0f}".format(opt.indicative_net_realization) }}</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">₹{{ "{:,.0f}".format(opt.net_per_quintal) }}/Qtl net</div>
+                                    </td>
+                                    <td class="text-end">
+                                        <form method="POST" action="{{ url_for('record_selling_decision') }}">
+                                            <input type="hidden" name="comparison_id" value="{{ comparison_record_id or '' }}">
+                                            <input type="hidden" name="crop_name" value="{{ mi.crop }}">
+                                            <input type="hidden" name="quantity_quintals" value="{{ mi.quantity_qtl }}">
+                                            <input type="hidden" name="chosen_mandi" value="{{ opt.mandi }}">
+                                            <input type="hidden" name="chosen_district" value="{{ opt.district }}">
+                                            <input type="hidden" name="quoted_modal_price" value="{{ opt.modal_price }}">
+                                            <input type="hidden" name="expected_gross_revenue" value="{{ opt.gross_revenue_modal }}">
+                                            <input type="hidden" name="estimated_transport_cost" value="{{ opt.transport_cost }}">
+                                            <input type="hidden" name="estimated_handling_cost" value="{{ opt.handling_cost + opt.mandi_fee }}">
+                                            <input type="hidden" name="indicative_net_realization" value="{{ opt.indicative_net_realization }}">
+                                            <input type="hidden" name="price_source" value="{{ opt.source }}">
+                                            <input type="hidden" name="price_timestamp" value="{{ opt.price_timestamp }}">
+                                            <input type="hidden" name="assumptions" value="{{ mi.assumptions|join(' | ') }}">
+                                            <button type="submit" class="btn btn-sm btn-km-primary text-nowrap">
+                                                <i class="fa-solid fa-check me-1"></i>Choose & Record
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advantages, Limitations & Assumptions -->
+            <div class="row g-3 mb-3 small">
+                {% for opt in mi.options[:2] %}
+                <div class="col-md-6">
+                    <div class="km-card p-3 h-100">
+                        <h6 class="fw-bold text-dark mb-2">{{ opt.mandi }} — Pros & Limitations</h6>
+                        <ul class="mb-2 ps-3 text-success">
+                            {% for p in opt.pros %}<li>{{ p }}</li>{% else %}<li>Standard regional APMC market access.</li>{% endfor %}
+                        </ul>
+                        <ul class="mb-0 ps-3 text-danger">
+                            {% for l in opt.limitations %}<li>{{ l }}</li>{% else %}<li>No major transit limitation noted.</li>{% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="km-card p-3 small bg-light mb-3">
+                <strong class="text-dark"><i class="fa-solid fa-circle-info text-success me-1"></i>Calculation Assumptions:</strong>
+                <ul class="mb-0 mt-1 ps-3 text-muted">
+                    {% for a in mi.assumptions %}<li>{{ a }}</li>{% endfor %}
+                </ul>
+            </div>
+
+            <!-- Interactive Route & Market Location Map -->
+            <div class="km-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold text-success mb-0"><i class="fa-solid fa-map-location-dot me-2"></i>Compared Mandi Locations & Routes from {{ farmer_location.district }}</h6>
+                    <span class="badge bg-light text-dark border small">{{ mi.options|length }} Markets</span>
+                </div>
+                <div id="sellingMandiMap"></div>
+            </div>
+            {% endif %}
+
+            {% else %}
+            <div class="card border-0 rounded-4 p-5 text-center bg-white shadow-sm h-100 d-flex flex-column justify-content-center align-items-center">
+                <div class="km-stat-icon green mb-3" style="width: 72px; height: 72px; font-size: 2rem;">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                </div>
+                <h4 class="fw-bold text-dark mb-2">Which Available Market Gives a Better Return?</h4>
+                <p class="text-muted mb-4" style="max-width: 480px;">
+                    Enter your harvested crop and quantity to compare AGMARKNET / KSAMB prices, timestamps, transport costs, and indicative net realization before deciding where to sell.
+                </p>
+                <a href="{{ url_for('selling_assistant', demo='tomato') }}" class="btn btn-km-primary">
+                    <i class="fa-solid fa-play me-2"></i>Demonstrate 1-Acre Tomato Scenario
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if workflow and workflow.market_intelligence and workflow.market_intelligence.status == 'ready' %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const mapEl = document.getElementById('sellingMandiMap');
+    if (!mapEl) return;
+    if (typeof L === 'undefined') {
+        mapEl.innerHTML = '<div class="p-4 text-center text-muted small">Map tiles unavailable offline. Use "Map & Directions" links in the table above.</div>';
+        return;
+    }
+    const fLoc = {{ farmer_location|tojson }};
+    const opts = {{ workflow.market_intelligence.options|tojson }};
+    const sMap = L.map('sellingMandiMap').setView([fLoc.lat, fLoc.lng], 8);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18
+    }).addTo(sMap);
+
+    L.marker([fLoc.lat, fLoc.lng]).addTo(sMap)
+        .bindPopup(`<strong>${fLoc.label}</strong><br><small>Origin: ${fLoc.district}</small>`);
+
+    const pts = [[fLoc.lat, fLoc.lng]];
+    opts.forEach((opt, i) => {
+        if (!opt.lat || !opt.lng) return;
+        pts.push([opt.lat, opt.lng]);
+        const color = i === 0 ? '#1b5e20' : '#2e7d32';
+        L.polyline([[fLoc.lat, fLoc.lng], [opt.lat, opt.lng]], {
+            color: color,
+            weight: i === 0 ? 3 : 2,
+            dashArray: '5, 5'
+        }).addTo(sMap);
+        L.marker([opt.lat, opt.lng]).addTo(sMap).bindPopup(
+            `<strong>${opt.mandi}</strong><br>` +
+            `<small>Modal: ₹${opt.modal_price}/Qtl • Net: ₹${Math.round(opt.indicative_net_realization).toLocaleString('en-IN')}</small><br>` +
+            `<a href="${opt.directions_url}" target="_blank" rel="noopener">Directions</a>`
+        );
+    });
+    if (pts.length > 1) sMap.fitBounds(pts, { padding: [30, 30] });
+});
+</script>
+{% endif %}
+{% endblock %}

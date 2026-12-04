@@ -1,0 +1,405 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ tr('ನನ್ನ ಕೃಷಿ ಪ್ರೊಫೈಲ್ - ಕೃಷಿ ಮಿತ್ರ 360°', 'My Farm Profile - KRISHI MITRA 360°') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0" style="max-width: 1120px;">
+
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold text-success mb-1">
+                <i class="fa-regular fa-id-card me-2"></i>{{ tr('ನನ್ನ ಕೃಷಿ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಕ್ಷೇತ್ರ ಮಾಹಿತಿ', 'My Farm Profile & Context Intelligence') }}
+            </h3>
+            <p class="text-muted mb-0">{{ tr('ಬೆಳೆ ಯೋಜನೆ, ಒಳಹರಿವು, ಕಾರ್ಯ, ಮಾರುಕಟ್ಟೆ ಮತ್ತು ಹಣಕಾಸು ಏಜೆಂಟ್‌ಗಳಿಗೆ ಹಂಚಿಕೊಂಡ ಶಾಶ್ವತ ಕೃಷಿ ಮಾಹಿತಿ', 'Persistent Farm Context shared across Crop Planning, Input, Task, Market & Financial Agents') }}</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold text-uppercase">
+                <i class="fa-solid fa-user-check me-1"></i> {{ user.role }} Account
+            </span>
+            <a href="{{ url_for('planning_history') }}" class="btn btn-sm btn-outline-success">
+                <i class="fa-solid fa-clock-rotate-left me-1"></i>{{ tr('ಯೋಜನಾ ಇತಿಹಾಸ', 'Farm Memory History') }}
+            </a>
+        </div>
+    </div>
+
+    {% if farm_ctx and farm_ctx.missing_context %}
+    <div class="alert alert-warning border-warning-subtle rounded-4 shadow-sm mb-4">
+        <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-2"></i>Incomplete Farm Context Detected</div>
+        <ul class="mb-0 small ps-3">
+            {% for m in farm_ctx.missing_context %}
+            <li>{{ m }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- LEFT: PERSISTENT FARM PROFILE FORM -->
+        <div class="col-lg-7">
+            <div class="km-card p-4 mb-4">
+                <h5 class="fw-bold text-success mb-3">
+                    <i class="fa-solid fa-tractor me-2"></i>{{ tr('ಕ್ಷೇತ್ರದ ಸ್ಥಳ, ಭೂಮಿ ಮತ್ತು ಸಂಪನ್ಮೂಲ ವಿವರಗಳು', 'Farm Location, Land & Resources') }}
+                </h5>
+                <form method="POST" action="{{ url_for('profile') }}">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">ರೈತರ ಪೂರ್ಣ ಹೆಸರು / Full Name *</label>
+                            <input type="text" name="full_name" class="form-control" value="{{ user.full_name }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">ಮೊಬೈಲ್ ಸಂಖ್ಯೆ / Registered Phone</label>
+                            <input type="text" class="form-control bg-light" value="{{ user.phone }}" readonly>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">ಜಿಲ್ಲೆ / District *</label>
+                            <select name="district" class="form-select" required>
+                                {% for d in karnataka_districts %}
+                                <option value="{{ d }}" {% if profile and profile.district == d %}selected{% endif %}>{{ d }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">ತಾಲೂಕು / Taluk</label>
+                            <input type="text" name="taluk" class="form-control" value="{{ profile.taluk if profile else '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">ಗ್ರಾಮ / Village</label>
+                            <input type="text" name="village" class="form-control" value="{{ profile.village if profile else '' }}">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">ಒಟ್ಟು ಭೂಮಿ / Total Land (Acres) *</label>
+                            <input type="number" step="0.25" min="0.25" name="landholding_acres" class="form-control" value="{{ profile.landholding_acres if profile else 2.5 }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">ಸಾಗುವಳಿ ಭೂಮಿ / Cultivated Area (Acres)</label>
+                            <input type="number" step="0.25" min="0.25" name="available_cultivated_acres" class="form-control" value="{{ profile.available_cultivated_acres if profile and profile.available_cultivated_acres is not none else (profile.landholding_acres if profile else 2.5) }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">ಭಾಷೆ / Language</label>
+                            <select name="preferred_language" class="form-select">
+                                <option value="en" {% if user.preferred_language == 'en' %}selected{% endif %}>English</option>
+                                <option value="kn" {% if user.preferred_language == 'kn' %}selected{% endif %}>ಕನ್ನಡ (Kannada)</option>
+                                <option value="hi" {% if user.preferred_language == 'hi' %}selected{% endif %}>हिन्दी (Hindi)</option>
+                                <option value="ml" {% if user.preferred_language == 'ml' %}selected{% endif %}>മലയാളം (Malayalam)</option>
+                                <option value="ta" {% if user.preferred_language == 'ta' %}selected{% endif %}>தமிழ் (Tamil)</option>
+                                <option value="te" {% if user.preferred_language == 'te' %}selected{% endif %}>తెలుగు (Telugu)</option>
+                                <option value="tcy" {% if user.preferred_language == 'tcy' %}selected{% endif %}>ತುಳು (Tulu)</option>
+                                <option value="kok" {% if user.preferred_language == 'kok' %}selected{% endif %}>कोंकणी (Konkani)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">ನೀರಾವರಿ ಸೌಲಭ್ಯ / Irrigation Facilities</label>
+                            <input type="text" name="irrigation_source" class="form-control" value="{{ profile.irrigation_source if profile else 'Canal & Borewell' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">ಬೇಸಾಯ ಪದ್ಧತಿ / Farming Approach</label>
+                            <input type="text" name="farming_type" class="form-control" value="{{ profile.farming_type if profile else 'Integrated / Mixed' }}">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">ಪ್ರಮುಖ ಬೆಳೆಗಳು / Primary Crops</label>
+                            <input type="text" name="primary_crops" class="form-control" value="{{ profile.primary_crops if profile else 'Ragi, Tomato' }}">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">ಲಭ್ಯವಿರುವ ಕೃಷಿ ಸಂಪನ್ಮೂಲಗಳು / Available Farm Resources</label>
+                            <input type="text" name="available_resources" class="form-control" value="{{ profile.available_resources if profile and profile.available_resources else '' }}" placeholder="e.g. Drip Kit, Power Sprayer, Compost Pit, Shared Tractor">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">ರೈತರ ಆದ್ಯತೆಗಳು / Farmer Preferences</label>
+                            <textarea name="farmer_preferences" class="form-control" rows="2" placeholder="e.g. Low chemical input, nearby APMC preference, water conservation">{{ profile.farmer_preferences if profile and profile.farmer_preferences else '' }}</textarea>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-top text-end">
+                        <button type="submit" class="btn btn-km-primary px-4 py-2">
+                            <i class="fa-solid fa-floppy-disk me-2"></i>{{ tr('ಕ್ಷೇತ್ರ ಮಾಹಿತಿ ಉಳಿಸಿ', 'Save Farm Context') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- RIGHT: SOIL TEST & HISTORICAL CONTEXT SUMMARY -->
+        <div class="col-lg-5">
+            <!-- Soil Test Information -->
+            <div class="km-card p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold text-success mb-0">
+                        <i class="fa-solid fa-flask-vial me-2"></i>ಮಣ್ಣಿನ ಪರೀಕ್ಷೆ / Soil Test Info
+                    </h5>
+                    <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#addSoilModal">
+                        <i class="fa-solid fa-plus me-1"></i>Update Soil Test
+                    </button>
+                </div>
+
+                {% if latest_soil %}
+                <div class="p-3 rounded-3 bg-light border small mb-2">
+                    <div class="d-flex justify-content-between mb-2">
+                        <strong>{{ latest_soil.sample_name }}</strong>
+                        <span class="badge bg-success">{{ latest_soil.soil_type }}</span>
+                    </div>
+                    <div class="row g-2 text-center mb-2">
+                        <div class="col-3"><div class="p-2 bg-white rounded border"><div class="text-muted">pH</div><strong>{{ latest_soil.ph_level }}</strong></div></div>
+                        <div class="col-3"><div class="p-2 bg-white rounded border"><div class="text-muted">N</div><strong>{{ latest_soil.nitrogen }}</strong></div></div>
+                        <div class="col-3"><div class="p-2 bg-white rounded border"><div class="text-muted">P</div><strong>{{ latest_soil.phosphorus }}</strong></div></div>
+                        <div class="col-3"><div class="p-2 bg-white rounded border"><div class="text-muted">K</div><strong>{{ latest_soil.potassium }}</strong></div></div>
+                    </div>
+                    <div class="text-muted">Test Date: <strong>{{ latest_soil.test_date.strftime('%d %b %Y') }}</strong> • OC: {{ latest_soil.organic_carbon }}%</div>
+                </div>
+                {% else %}
+                <div class="p-3 rounded-3 bg-warning-subtle border border-warning small">
+                    <strong>No Soil Test Recorded:</strong> Krishi Mitra never invents soil values. Enter your Soil Health Card values or visit your local RSK.
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Farm Context Statistics -->
+            <div class="km-card p-4">
+                <h5 class="fw-bold text-success mb-3">
+                    <i class="fa-solid fa-database me-2"></i>Farm Memory Snapshot
+                </h5>
+                <div class="row g-2 text-center small mb-3">
+                    <div class="col-6">
+                        <div class="p-3 bg-light rounded-3 border">
+                            <div class="text-muted">Actual Expenses</div>
+                            <div class="fs-5 fw-bold text-danger">₹{{ "{:,.0f}".format(farm_ctx.financial_history.total_actual_expense) }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 bg-light rounded-3 border">
+                            <div class="text-muted">Actual Income</div>
+                            <div class="fs-5 fw-bold text-success">₹{{ "{:,.0f}".format(farm_ctx.financial_history.total_actual_income) }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 bg-light rounded-3 border">
+                            <div class="text-muted">Crop Plans</div>
+                            <div class="fw-bold fs-5">{{ farm_ctx.history_counts.crop_plans }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 bg-light rounded-3 border">
+                            <div class="text-muted">Sales Logged</div>
+                            <div class="fw-bold fs-5">{{ farm_ctx.history_counts.harvest_sales }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 bg-light rounded-3 border">
+                            <div class="text-muted">Tasks Done</div>
+                            <div class="fw-bold fs-5">{{ farm_ctx.tasks_summary.completed }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ACTIVE & PREVIOUS CROP RECORDS -->
+    <div class="km-card mt-4">
+        <div class="km-card-header d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0">
+                <i class="fa-solid fa-seedling text-success me-2"></i>{{ tr('ಪ್ರಸ್ತುತ ಮತ್ತು ಹಿಂದಿನ ಬೆಳೆಗಳ ವಿವರಗಳು', 'Active & Previous Crop Records') }}
+            </h5>
+            <button class="btn btn-sm btn-km-primary" data-bs-toggle="modal" data-bs-target="#addPlotModal">
+                <i class="fa-solid fa-plus me-1"></i>{{ tr('ಬೆಳೆ ಪ್ಲಾಟ್ ಸೇರಿಸಿ', 'Add Crop Plot') }}
+            </button>
+        </div>
+        <div class="km-card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Crop & Variety</th>
+                            <th>Status</th>
+                            <th>Area</th>
+                            <th>Season & Irrigation</th>
+                            <th>Sowing Date</th>
+                            <th>Growth Stage</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cr in crop_records %}
+                        <tr>
+                            <td>
+                                <strong class="text-dark">{{ cr.crop_name }}</strong>
+                                <div class="text-muted">{{ cr.variety or 'Variety not specified' }}</div>
+                            </td>
+                            <td>
+                                <span class="badge {% if cr.status == 'Active' %}bg-success{% elif cr.status == 'Planned' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ cr.status }}
+                                </span>
+                            </td>
+                            <td><strong>{{ cr.area_acres }}</strong> ac</td>
+                            <td>{{ cr.season }} • {{ cr.irrigation_method }}</td>
+                            <td>{{ cr.sowing_date.strftime('%d %b %Y') if cr.sowing_date else 'Not set' }}</td>
+                            <td><span class="badge bg-light text-dark border">{{ cr.growth_stage }}</span></td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('delete_crop_plot', plot_id=cr.id) }}" class="d-inline" onsubmit="return confirm('Remove crop record?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger border-0"><i class="fa-regular fa-trash-can"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center py-4 text-muted">No crop plots recorded yet. Click "Add Crop Plot" to set your active crops.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ADD CROP PLOT MODAL -->
+<div class="modal fade" id="addPlotModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold text-success">Add Crop Plot Record</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_crop_plot') }}">
+                <div class="modal-body p-4">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Crop Name *</label>
+                            <input type="text" name="crop_name" class="form-control" placeholder="e.g. Tomato" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Variety</label>
+                            <input type="text" name="variety" class="form-control" placeholder="e.g. Arka Rakshak">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label fw-semibold small">Area (Acres) *</label>
+                            <input type="number" step="0.25" min="0.1" name="area_acres" class="form-control" value="1.0" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label fw-semibold small">Season</label>
+                            <select name="season" class="form-select">
+                                <option value="Kharif">Kharif</option>
+                                <option value="Rabi">Rabi</option>
+                                <option value="Summer">Summer</option>
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label fw-semibold small">Status</label>
+                            <select name="status" class="form-select">
+                                <option value="Active">Active</option>
+                                <option value="Planned">Planned</option>
+                                <option value="Previous">Previous</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Sowing Date</label>
+                            <input type="date" name="sowing_date" class="form-control">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Growth Stage</label>
+                            <select name="growth_stage" class="form-select">
+                                <option value="Nursery">Nursery</option>
+                                <option value="Vegetative">Vegetative</option>
+                                <option value="Flowering">Flowering</option>
+                                <option value="Fruiting">Fruiting</option>
+                                <option value="Maturity">Maturity</option>
+                                <option value="Harvested">Harvested</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Irrigation Method</label>
+                        <select name="irrigation_method" class="form-select">
+                            <option value="Drip">Drip</option>
+                            <option value="Sprinkler">Sprinkler</option>
+                            <option value="Canal & Borewell">Canal & Borewell</option>
+                            <option value="Rainfed">Rainfed</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold small">Notes</label>
+                        <textarea name="notes" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-km-primary">Save Crop Plot</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ADD SOIL TEST MODAL -->
+<div class="modal fade" id="addSoilModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold text-success">Enter Soil Health Card Test Result</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_soil_test') }}">
+                <div class="modal-body p-4">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Plot / Sample Name</label>
+                            <input type="text" name="sample_name" class="form-control" value="Plot A" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Soil Texture</label>
+                            <select name="soil_type" class="form-select">
+                                <option value="Red Loamy">Red Loamy</option>
+                                <option value="Black Clayey">Black Clayey</option>
+                                <option value="Sandy Loam">Sandy Loam</option>
+                                <option value="Laterite">Laterite</option>
+                                <option value="Alluvial">Alluvial</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-3">
+                            <label class="form-label fw-semibold small">pH *</label>
+                            <input type="number" step="0.1" name="ph_level" class="form-control" value="6.5" required>
+                        </div>
+                        <div class="col-3">
+                            <label class="form-label fw-semibold small">N (kg/ha)</label>
+                            <input type="number" step="1" name="nitrogen" class="form-control" value="65" required>
+                        </div>
+                        <div class="col-3">
+                            <label class="form-label fw-semibold small">P (kg/ha)</label>
+                            <input type="number" step="1" name="phosphorus" class="form-control" value="32" required>
+                        </div>
+                        <div class="col-3">
+                            <label class="form-label fw-semibold small">K (kg/ha)</label>
+                            <input type="number" step="1" name="potassium" class="form-control" value="42" required>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Organic Carbon (%)</label>
+                            <input type="number" step="0.01" name="organic_carbon" class="form-control" value="0.55">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Test Date</label>
+                            <input type="date" name="test_date" class="form-control" value="{{ now.strftime('%Y-%m-%d') }}">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-km-primary">Save Soil Test</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

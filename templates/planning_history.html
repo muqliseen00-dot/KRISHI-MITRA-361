@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ tr('ಕೃಷಿ ಯೋಜನಾ ಇತಿಹಾಸ - ಕೃಷಿ ಮಿತ್ರ 360°', 'Farm Planning History - KRISHI MITRA 360°') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold text-success mb-1">
+                <i class="fa-solid fa-clock-rotate-left me-2"></i>{{ tr('ಕೃಷಿ ಯೋಜನಾ ಇತಿಹಾಸ ಮತ್ತು ಕ್ಷೇತ್ರ ಸ್ಮರಣೆ', 'Farm Planning History & Farm Memory') }}
+            </h3>
+            <p class="text-muted mb-0">{{ tr('ಬೆಳೆ ಯೋಜನೆಗಳು, ಒಳಹರಿವು ಯೋಜನೆಗಳು, ಮಾರುಕಟ್ಟೆ ಹೋಲಿಕೆಗಳು, ಮಾರಾಟ ನಿರ್ಧಾರಗಳು, ಪೂರ್ಣಗೊಂಡ ಕಾರ್ಯಗಳು ಮತ್ತು ರೈತರ ಪ್ರತಿಕ್ರಿಯೆಗಳು', 'Persistent Records of Crop Plans, Input Plans, Market Comparisons, Selling Decisions, Completed Tasks & Farmer Feedback') }}</p>
+        </div>
+        <a href="{{ url_for('crop_planner') }}" class="btn btn-km-primary">
+            <i class="fa-solid fa-plus me-1"></i>{{ tr('ಹೊಸ ಬೆಳೆ ಯೋಜನೆ', 'New Crop Plan') }}
+        </a>
+    </div>
+
+    <!-- SUMMARY STATS -->
+    <div class="row g-3 mb-4 text-center">
+        <div class="col-6 col-md-2">
+            <div class="km-card p-3">
+                <div class="text-muted small">Crop Plans</div>
+                <div class="fs-4 fw-bold text-success">{{ history.crop_plans|length }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="km-card p-3">
+                <div class="text-muted small">Input Plans</div>
+                <div class="fs-4 fw-bold text-primary">{{ history.input_plans|length }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="km-card p-3">
+                <div class="text-muted small">Completed Tasks</div>
+                <div class="fs-4 fw-bold text-dark">{{ history.completed_tasks|length }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="km-card p-3">
+                <div class="text-muted small">Market Checks</div>
+                <div class="fs-4 fw-bold text-warning text-dark">{{ history.market_comparisons|length }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="km-card p-3">
+                <div class="text-muted small">Selling Choices</div>
+                <div class="fs-4 fw-bold text-success">{{ history.selling_decisions|length }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="km-card p-3">
+                <div class="text-muted small">Harvest Logs</div>
+                <div class="fs-4 fw-bold text-primary">{{ history.harvest_sales|length }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- CROP PLANS + FEEDBACK -->
+        <div class="col-lg-6">
+            <div class="km-card mb-4">
+                <div class="km-card-header">
+                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-seedling text-success me-2"></i>Saved Crop Plans & Farmer Feedback</h5>
+                </div>
+                <div class="km-card-body">
+                    {% for cp in history.crop_plans %}
+                    <div class="p-3 border rounded-3 bg-light mb-3 small">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="fs-6 text-dark">{{ cp.crop_name }} ({{ cp.variety or 'Standard' }})</strong>
+                            <span class="badge bg-success">{{ cp.status }}</span>
+                        </div>
+                        <div class="text-muted mb-2">
+                            {{ cp.season }} • {{ cp.area_acres }} acre(s) • Sowing: {{ cp.sowing_date.strftime('%d %b %Y') if cp.sowing_date else 'Tentative' }} • {{ cp.irrigation_method }}
+                        </div>
+                        {% if cp.farmer_feedback %}
+                        <div class="p-2 bg-white rounded border mb-2 text-dark">
+                            <strong>Your Feedback:</strong> {{ cp.farmer_feedback }}
+                        </div>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('add_plan_feedback', plan_id=cp.id) }}" class="d-flex gap-2">
+                            <input type="text" name="farmer_feedback" class="form-control form-control-sm" placeholder="Add or update feedback on this plan...">
+                            <button type="submit" class="btn btn-sm btn-outline-success text-nowrap">Save Feedback</button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div class="text-muted small text-center py-3">No saved crop plans yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- SELLING DECISIONS -->
+            <div class="km-card">
+                <div class="km-card-header">
+                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-scale-balanced text-success me-2"></i>Market Decisions & Comparisons</h5>
+                </div>
+                <div class="km-card-body">
+                    {% for sd in history.selling_decisions %}
+                    <div class="p-3 border rounded-3 bg-light mb-2 small">
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ sd.crop_name }} ({{ sd.quantity_quintals }} Qtl) → {{ sd.chosen_mandi }}</strong>
+                            <span class="badge {% if sd.decision_status == 'Sold' %}bg-success{% else %}bg-primary{% endif %}">{{ sd.decision_status }}</span>
+                        </div>
+                        <div class="text-muted">
+                            Indicative Net: ₹{{ "{:,.0f}".format(sd.indicative_net_realization) }} (Quoted ₹{{ sd.quoted_modal_price }}/Qtl • {{ sd.price_timestamp }})
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-muted small text-center py-3">No selling decisions recorded yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- FARM MEMORY LOG & COMPLETED ACTIVITIES -->
+        <div class="col-lg-6">
+            <div class="km-card mb-4">
+                <div class="km-card-header">
+                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-circle-check text-success me-2"></i>Completed Farm Activities</h5>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="list-group list-group-flush small">
+                        {% for ct in history.completed_tasks %}
+                        <div class="list-group-item p-3">
+                            <div class="fw-bold text-dark">{{ ct.title }}</div>
+                            <div class="text-muted">{{ ct.crop or 'General' }} • {{ ct.task_type }} • Completed/Due: {{ ct.due_date.strftime('%d %b %Y') }}</div>
+                        </div>
+                        {% else %}
+                        <div class="p-3 text-center text-muted small">No completed activities recorded yet.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="km-card">
+                <div class="km-card-header">
+                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-timeline text-success me-2"></i>{{ tr('ಕ್ಷೇತ್ರ ಸ್ಮರಣೆ ದಾಖಲೆ ಪಟ್ಟಿ', 'Episodic Farm Memory Log') }}</h5>
+                </div>
+                <div class="km-card-body p-0">
+                    <div class="list-group list-group-flush small" style="max-height: 360px; overflow-y: auto;">
+                        {% for ml in history.memory_logs %}
+                        <div class="list-group-item p-3">
+                            <div class="d-flex justify-content-between">
+                                <span class="badge bg-success-subtle text-success border text-uppercase">{{ ml.event_type }}</span>
+                                <span class="text-muted">{{ ml.created_at.strftime('%d %b %Y, %H:%M') }}</span>
+                            </div>
+                            <div class="mt-1 text-dark">{{ ml.summary }}</div>
+                        </div>
+                        {% else %}
+                        <div class="p-3 text-center text-muted small">Farm Memory log will record your planning, input, task, and market actions.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
